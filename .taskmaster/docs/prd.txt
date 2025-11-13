@@ -1,0 +1,381 @@
+<context>
+# Overview
+실시간 Q&A 웹 서비스 - 행사, 수업, 컨퍼런스 등에서 참가자들이 실시간으로 질문을 작성하고 투표할 수 있는 Slido 스타일의 플랫폼. 발표자는 질문을 관리하고 답변을 표시할 수 있으며, 모든 변경사항은 실시간으로 모든 참가자에게 반영됩니다.
+
+이 서비스는 다음 문제를 해결합니다:
+- 행사 중 질문을 수집하고 우선순위를 정하는 어려움
+- 참가자들이 질문하기를 망설이는 문제
+- 중요한 질문을 놓치는 문제
+- 질문 관리의 비효율성
+
+# Core Features
+
+## 1. 세션 관리
+- **세션 생성**: 발표자가 고유한 세션 코드로 새 Q&A 세션 생성
+- **QR 코드 생성**: 참가자가 쉽게 입장할 수 있도록 QR 코드 자동 생성
+- **세션 참가**: 참가자가 세션 코드 또는 QR 코드로 간편하게 입장
+- **익명 참여**: 참가자는 이름 입력 없이 익명으로 참여 가능
+
+## 2. 질문 기능
+- **질문 작성**: 참가자가 텍스트 질문 작성 및 제출
+- **질문 좋아요**: 다른 참가자의 질문에 좋아요를 눌러 중요도 표시
+- **실시간 정렬**: 좋아요 수에 따라 질문이 자동으로 정렬
+- **중복 방지**: 유사한 질문을 통합하거나 표시
+
+## 3. 발표자 관리 기능
+- **질문 숨김**: 부적절하거나 관련 없는 질문 숨김 처리
+- **질문 고정**: 중요한 질문을 상단에 고정
+- **답변 완료 표시**: 답변한 질문을 완료로 표시
+- **질문 필터링**: 상태별(전체/답변대기/답변완료) 필터링
+
+## 4. 실시간 동기화
+- **Supabase Realtime**: 모든 변경사항이 즉시 모든 클라이언트에 반영
+- **자동 새로고침**: 새 질문, 좋아요, 상태 변경이 실시간으로 업데이트
+- **연결 상태 표시**: 현재 참가자 수 실시간 표시
+
+# User Experience
+
+## User Personas
+
+### 발표자 (Host)
+- 행사나 수업을 진행하는 사람
+- 질문을 관리하고 우선순위를 정해야 함
+- 빠르고 직관적인 관리 도구 필요
+
+### 참가자 (Participant)
+- 행사나 수업에 참여하는 사람
+- 질문을 하거나 다른 사람의 질문을 지지하고 싶음
+- 간단하고 부담 없는 사용 경험 필요
+
+## Key User Flows
+
+### 발표자 Flow
+1. 랜딩 페이지 접속 → "세션 만들기" 클릭
+2. 세션이 생성되고 고유 코드 및 QR 코드 표시됨
+3. 발표자 대시보드에서 실시간으로 들어오는 질문 확인
+4. 질문 관리 (숨김/고정/답변완료)
+5. 세션 종료
+
+### 참가자 Flow
+1. QR 코드 스캔 또는 세션 코드 입력
+2. 세션 입장 → 질문 목록 확인
+3. 새 질문 작성 또는 기존 질문에 좋아요
+4. 실시간으로 업데이트되는 질문 목록 확인
+5. 답변 완료된 질문 확인
+
+## UI/UX Considerations
+- **모바일 우선**: 대부분의 참가자가 모바일에서 접속
+- **최소한의 입력**: 회원가입 없이 바로 사용 가능
+- **명확한 시각적 피드백**: 좋아요, 상태 변경이 즉시 반영
+- **접근성**: 키보드 네비게이션 및 스크린 리더 지원
+- **shadcn/ui 활용**: 일관되고 현대적인 디자인
+</context>
+
+<PRD>
+# Technical Architecture
+
+## System Components
+
+### Frontend
+- **React 18 + Vite**: 빠른 개발 환경 및 최적화된 빌드
+- **TypeScript**: 타입 안정성 및 개발자 경험 향상
+- **shadcn/ui**: 재사용 가능한 UI 컴포넌트 라이브러리
+- **React Router**: 페이지 라우팅 (홈, 세션, 대시보드)
+- **qrcode.react**: QR 코드 생성
+
+### Backend (Supabase)
+- **Supabase Auth**: 선택적 호스트 인증 (향후 확장)
+- **Supabase Database (PostgreSQL)**: 세션 및 질문 데이터 저장
+- **Supabase Realtime**: WebSocket 기반 실시간 동기화
+- **Row Level Security (RLS)**: 데이터 접근 제어
+
+## Data Models
+
+### Sessions Table
+```sql
+- id (uuid, primary key)
+- code (text, unique, 6자리)
+- title (text)
+- host_id (uuid, nullable)
+- created_at (timestamp)
+- is_active (boolean)
+- participant_count (integer)
+```
+
+### Questions Table
+```sql
+- id (uuid, primary key)
+- session_id (uuid, foreign key)
+- content (text)
+- author_name (text, nullable)
+- upvotes (integer, default 0)
+- status (enum: 'pending', 'answered', 'hidden', 'pinned')
+- created_at (timestamp)
+- updated_at (timestamp)
+```
+
+### Votes Table (중복 투표 방지)
+```sql
+- id (uuid, primary key)
+- question_id (uuid, foreign key)
+- voter_fingerprint (text)
+- created_at (timestamp)
+- unique constraint on (question_id, voter_fingerprint)
+```
+
+## APIs and Integrations
+
+### Supabase MCP
+- `mcp_supabase_list_tables`: 테이블 구조 확인
+- `mcp_supabase_apply_migration`: 마이그레이션 적용
+- `mcp_supabase_execute_sql`: 쿼리 실행
+- `mcp_supabase_get_project_url`: API URL 확인
+- `mcp_supabase_get_anon_key`: Anon Key 가져오기
+
+### Supabase Client API
+- `supabase.from('sessions').select()`: 세션 조회
+- `supabase.from('questions').insert()`: 질문 생성
+- `supabase.from('questions').update()`: 질문 상태 업데이트
+- `supabase.channel().on('postgres_changes')`: 실시간 구독
+
+## Infrastructure Requirements
+- Supabase 프로젝트 (무료 티어 가능)
+- Vercel/Netlify 등 정적 호스팅 (배포용)
+- 로컬 개발 환경: Node.js 18+, npm/pnpm
+
+# Development Roadmap
+
+## Phase 1: MVP - 기본 기능 구현
+**목표**: 세션 생성 및 질문 작성이 가능한 최소 기능 제품
+
+### 1.1 프로젝트 초기 설정
+- Vite + React + TypeScript 프로젝트 구조 확인
+- shadcn/ui 초기 설정 (components.json 확인)
+- Supabase 클라이언트 설정
+- 환경 변수 구성 (.env.local)
+
+### 1.2 Supabase 데이터베이스 구성
+- Sessions, Questions, Votes 테이블 생성
+- RLS 정책 설정 (읽기는 누구나, 쓰기는 제한)
+- 인덱스 추가 (성능 최적화)
+
+### 1.3 세션 생성 및 관리
+- 랜딩 페이지 UI (shadcn Button, Card 사용)
+- 세션 생성 API 호출
+- 고유 6자리 코드 생성 로직
+- QR 코드 생성 (qrcode.react)
+- 세션 URL 복사 기능
+
+### 1.4 질문 작성 기능
+- 참가자 세션 입장 페이지
+- 질문 작성 폼 (shadcn Input, Textarea, Button)
+- 질문 목록 표시 (shadcn Card)
+- 질문 제출 API 호출
+
+### 1.5 좋아요 기능
+- 좋아요 버튼 UI (shadcn Button)
+- 좋아요 수 증가 로직
+- 중복 투표 방지 (브라우저 fingerprint 사용)
+- 좋아요 수에 따른 정렬
+
+## Phase 2: 실시간 동기화
+**목표**: Supabase Realtime을 통한 실시간 업데이트
+
+### 2.1 Realtime 구독 설정
+- Supabase Realtime 채널 생성
+- Questions 테이블 변경사항 구독
+- 실시간 데이터 병합 로직
+
+### 2.2 실시간 UI 업데이트
+- 새 질문 자동 추가
+- 좋아요 수 실시간 업데이트
+- 질문 상태 변경 실시간 반영
+- 애니메이션 효과 (shadcn 애니메이션 활용)
+
+## Phase 3: 발표자 관리 기능
+**목표**: 발표자가 질문을 효과적으로 관리할 수 있는 기능
+
+### 3.1 발표자 대시보드
+- 발표자 전용 URL (/host/:sessionId)
+- 질문 관리 UI (shadcn Dropdown Menu, Badge)
+- 질문 상태 필터링
+
+### 3.2 질문 관리 기능
+- 질문 숨김 기능 (status = 'hidden')
+- 질문 고정 기능 (status = 'pinned')
+- 답변 완료 표시 (status = 'answered')
+- 대량 작업 (선택한 질문 일괄 처리)
+
+### 3.3 세션 통계
+- 현재 참가자 수 표시
+- 총 질문 수
+- 답변 완료율
+
+## Phase 4: UX 개선 및 최적화
+**목표**: 사용자 경험 향상 및 성능 최적화
+
+### 4.1 반응형 디자인
+- 모바일 최적화
+- 태블릿/데스크톱 레이아웃
+- shadcn Responsive utilities 활용
+
+### 4.2 로딩 및 에러 처리
+- 로딩 스켈레톤 (shadcn Skeleton)
+- 에러 메시지 표시 (shadcn Toast/Alert)
+- 네트워크 오류 처리
+- 재연결 로직
+
+### 4.3 접근성 개선
+- ARIA 레이블 추가
+- 키보드 네비게이션
+- 스크린 리더 지원
+- 색상 대비 확인
+
+### 4.4 성능 최적화
+- React.memo 사용
+- 가상 스크롤 (질문 많을 때)
+- 이미지 최적화
+- 코드 스플리팅
+
+# Logical Dependency Chain
+
+## Foundation (먼저 구축해야 할 것들)
+1. **Supabase 프로젝트 설정** - 모든 것의 기초
+2. **데이터베이스 스키마 생성** - 데이터 저장소
+3. **Supabase 클라이언트 설정** - 프론트엔드와 백엔드 연결
+4. **환경 변수 구성** - 보안 및 설정 관리
+
+## Rapid Prototyping (빠르게 작동하는 것 만들기)
+1. **세션 생성 페이지** - 사용자가 즉시 볼 수 있는 첫 화면
+2. **세션 참가 페이지** - 참가자가 질문을 볼 수 있는 기본 화면
+3. **질문 작성 및 표시** - 핵심 기능의 기본 버전
+4. **좋아요 기능** - 상호작용 추가
+
+## Incremental Enhancement (점진적 개선)
+1. **Realtime 동기화 추가** - 정적 → 동적 전환
+2. **발표자 관리 기능** - 기본 → 고급 기능
+3. **상태 관리 개선** - 버그 수정 및 안정성
+4. **UI/UX 폴리싱** - 사용성 개선
+5. **성능 최적화** - 속도 및 효율성
+
+## Atomic Features (독립적으로 구축 가능)
+각 기능은 다른 기능에 의존하지 않고 독립적으로 작동:
+- QR 코드 생성
+- 세션 코드 복사
+- 질문 필터링
+- 로딩 상태
+- 에러 처리
+- 반응형 레이아웃
+
+# Risks and Mitigations
+
+## Technical Challenges
+
+### 1. 실시간 동기화 복잡성
+**위험**: Supabase Realtime 구독 관리 및 데이터 병합 로직이 복잡할 수 있음
+**완화 방안**:
+- 간단한 데이터 모델 유지
+- Supabase 공식 문서 및 예제 참조
+- 단계적 구현 (먼저 polling, 그 다음 realtime)
+
+### 2. 중복 투표 방지
+**위험**: 클라이언트 측 fingerprint는 우회 가능
+**완화 방안**:
+- MVP에서는 간단한 localStorage + fingerprint 사용
+- 향후 IP 기반 또는 계정 기반 투표로 업그레이드
+
+### 3. 대규모 세션 성능
+**위험**: 수백 개의 질문이 있을 때 성능 저하
+**완화 방안**:
+- 페이지네이션 또는 가상 스크롤
+- 인덱싱 최적화
+- 무한 스크롤 구현
+
+## MVP Scope
+
+### 포함 (Must Have)
+- 세션 생성 및 참가
+- 질문 작성 및 좋아요
+- 실시간 동기화
+- 발표자 기본 관리 (숨김/고정/완료)
+- 모바일 반응형 디자인
+
+### 제외 (Nice to Have - 나중에)
+- 사용자 계정 및 인증
+- 세션 기록 및 분석
+- 질문 검색 기능
+- 다국어 지원
+- 이미지/파일 첨부
+- 투표/폴링 기능
+- 채팅 기능
+
+## Resource Constraints
+
+### 개발 시간
+- MVP는 최대한 빠르게 작동하는 버전 구축
+- 복잡한 최적화는 나중으로 미룸
+- shadcn/ui로 디자인 시간 단축
+
+### 예산
+- Supabase 무료 티어 사용 (500MB DB, 2GB 파일 저장소, 50MB 대역폭/일)
+- 무료 호스팅 (Vercel/Netlify)
+
+### 기술 스택 단순화
+- 가장 간단한 구현 방법 선택
+- 최소한의 외부 라이브러리
+- 서버리스 아키텍처로 인프라 관리 제거
+
+# Appendix
+
+## 기술 스택 상세
+
+### shadcn/ui 컴포넌트 사용 계획
+터미널 명령어로 필요한 컴포넌트만 추가:
+```bash
+npx shadcn@latest add button
+npx shadcn@latest add card
+npx shadcn@latest add input
+npx shadcn@latest add textarea
+npx shadcn@latest add badge
+npx shadcn@latest add dropdown-menu
+npx shadcn@latest add toast
+npx shadcn@latest add skeleton
+npx shadcn@latest add alert
+npx shadcn@latest add dialog
+```
+
+### 예상 프로젝트 구조
+```
+src/
+├── components/
+│   ├── ui/               # shadcn/ui 컴포넌트
+│   ├── SessionCard.tsx   # 세션 카드
+│   ├── QuestionItem.tsx  # 질문 항목
+│   ├── QuestionForm.tsx  # 질문 작성 폼
+│   └── QRCode.tsx        # QR 코드
+├── pages/
+│   ├── Home.tsx          # 랜딩 페이지
+│   ├── Session.tsx       # 참가자 페이지
+│   └── HostDashboard.tsx # 발표자 대시보드
+├── lib/
+│   ├── supabase.ts       # Supabase 클라이언트
+│   └── utils.ts          # 유틸리티 함수
+├── types/
+│   └── database.ts       # TypeScript 타입
+└── App.tsx
+```
+
+## 참고 자료
+- Supabase Realtime Docs: https://supabase.com/docs/guides/realtime
+- shadcn/ui Docs: https://ui.shadcn.com
+- QR Code React: https://github.com/zpao/qrcode.react
+- React Router: https://reactrouter.com
+
+## 성공 지표
+- 세션 생성부터 첫 질문까지 1분 이내
+- 모바일에서 원활한 사용 경험
+- 실시간 업데이트 지연 1초 이내
+- 100개 질문까지 부드러운 스크롤
+</PRD>
+
+

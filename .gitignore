@@ -1,0 +1,52 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+dev-debug.log
+
+# Dependency directories
+node_modules/
+
+# Environment variables
+.env
+.env.local
+
+# OS specific
+.DS_Store
+
+# Task files
+# tasks.json
+# tasks/
+
+# Test files (optional, remove # to exclude)
+test-supabase.js
+test-connection-only.js
+
+# Setup guides (optional, remove # to exclude)
+# SETUP.md
+# SETUP_GUIDE.md
+# QUICK_START.md
+# DEBUG.md
+# RUN_MIGRATION.md
+# GET_ANON_KEY.md
